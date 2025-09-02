@@ -886,7 +886,27 @@
                             <i class="fas fa-map-marker-alt text-primary me-3 fs-4"></i>
                             <h4 class="mb-0" id="governorateName"></h4>
                         </div>
-                        <p class="text-muted" id="governorateDescription"></p>
+                       <div id="governorateInfo" class="mt-4 p-4 rounded-3 bg-light border d-none">
+    <div class="d-flex align-items-center mb-3">
+        <i class="fas fa-map-marker-alt text-primary me-3 fs-4"></i>
+        <h4 class="mb-0" id="governorateName"></h4>
+    </div>
+    <!-- 📌 هنا الجدول -->
+    <div class="table-responsive">
+        <table class="table table-bordered" id="investmentTable">
+            <thead>
+                <tr>
+                    <th>الموقع</th>
+                    <th>المساحة</th>
+                    <th>نوع الاستثمار</th>
+                </tr>
+            </thead>
+            <tbody id="investmentTableBody">
+                <!-- يملأ بالديناميك -->
+            </tbody>
+        </table>
+    </div>
+</div>
                         <div id="stateInfo" class="mt-3 d-none">
                             <div class="d-flex align-items-center">
                                 <i class="fas fa-location-arrow text-success me-2 fs-5"></i>
@@ -1644,50 +1664,88 @@
                 const match = intents.find(i=>i.k.test(userText));
                 return match ? match.a : 'I can help with services, documents, fees, tracking, and payments. Could you share more details?';
             }
-            async function handleSend(){
-                const text = (input.value || '').trim();
-                if(!text) return;
-                appendMessage('user', text);
-                input.value='';
+        async function handleSend(){
+    const text = (input.value || '').trim();
+    if(!text) return;
+    appendMessage('user', text);
+    input.value='';
 
-                // Typing indicator
-                const typingBubble = (function(){
-                    const wrap = document.createElement('div');
-                    wrap.className = 'ai-msg ai';
-                    const bubble = document.createElement('div');
-                    bubble.className = 'ai-bubble';
-                    bubble.textContent = 'Typing…';
-                    const time = document.createElement('span');
-                    time.className = 'ai-time';
-                    time.textContent = nowTime();
-                    bubble.appendChild(time);
-                    wrap.appendChild(bubble);
-                    body.appendChild(wrap);
-                    body.scrollTop = body.scrollHeight;
-                    return bubble;
-                })();
+    // Typing indicator
+    const typingBubble = (function(){
+        const wrap = document.createElement('div');
+        wrap.className = 'ai-msg ai';
+        const bubble = document.createElement('div');
+        bubble.className = 'ai-bubble';
+        bubble.textContent = 'Typing…';
+        const time = document.createElement('span');
+        time.className = 'ai-time';
+        time.textContent = nowTime();
+        bubble.appendChild(time);
+        wrap.appendChild(bubble);
+        body.appendChild(wrap);
+        body.scrollTop = body.scrollHeight;
+        return bubble;
+    })();
 
-                try {
-                    const res = await fetch(AI_ENDPOINT, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': CSRF_TOKEN
-                        },
-                        body: JSON.stringify({ message: text })
-                    });
-                    const data = await res.json().catch(()=>({ ok:false, error:'Invalid response' }));
-                    if (!res.ok || !data.ok) {
-                        const errMsg = (data && data.error) ? data.error : 'Failed to get AI response.';
-                        typingBubble.innerHTML = errMsg + '<span class="ai-time">' + nowTime() + '</span>';
-                    } else {
-                        const reply = typeof data.reply === 'string' ? data.reply : JSON.stringify(data.reply);
-                        typingBubble.innerHTML = reply + '<span class="ai-time">' + nowTime() + '</span>';
-                    }
-                } catch (e) {
-                    typingBubble.innerHTML = 'Network error. Please try again.' + '<span class="ai-time">' + nowTime() + '</span>';
-                }
+    try {
+        const res = await fetch(AI_ENDPOINT, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': CSRF_TOKEN
+            },
+            body: JSON.stringify({ message: text })
+        });
+        const data = await res.json().catch(()=>({ ok:false, error:'Invalid response' }));
+
+        if (!res.ok || !data.ok) {
+            const errMsg = (data && data.error) ? data.error : 'Failed to get AI response.';
+            typingBubble.innerHTML = errMsg + '<span class="ai-time">' + nowTime() + '</span>';
+        } else {
+            const reply = typeof data.reply === 'string' ? data.reply : JSON.stringify(data.reply);
+            typingBubble.innerHTML = reply + '<span class="ai-time">' + nowTime() + '</span>';
+
+            // 📌 تحديث قسم الاستثمار في الصفحة
+            const governorateInfoBox = document.getElementById('governorateInfo');
+            if (governorateInfoBox) {
+                governorateInfoBox.classList.remove('d-none');
+                document.getElementById('governorateName').textContent = "نتائج الاستثمار";
+
+                // 🟢 مسح الجدول القديم
+                const tableBody = document.getElementById('investmentTableBody');
+                tableBody.innerHTML = "";
+
+                // 🟢 قسم الرد إلى أسطر (كل سطر = فرصة استثمارية)
+                const opportunities = reply.split('\n').filter(line => line.trim() !== "");
+
+                opportunities.forEach(op => {
+                    let location = "غير محدد";
+                    let size = "غير محدد";
+                    let type = "استثمار عام";
+
+                    if (op.includes("إزكي")) location = "إزكي";
+                    if (op.includes("مسقط")) location = "مسقط";
+                    if (op.includes("صلالة")) location = "صلالة";
+                    if (op.match(/\d{3,4}/)) size = op.match(/\d{3,4}/)[0] + " م²";
+                    if (op.includes("زراعي")) type = "زراعي";
+                    if (op.includes("تجاري")) type = "تجاري";
+                    if (op.includes("عقاري")) type = "عقاري";
+
+                    const row = `<tr>
+                                    <td>${location}</td>
+                                    <td>${size}</td>
+                                    <td>${type}</td>
+                                 </tr>`;
+                    tableBody.insertAdjacentHTML('beforeend', row);
+                });
             }
+        }
+    } catch (e) {
+        typingBubble.innerHTML = 'Network error. Please try again.' + '<span class="ai-time">' + nowTime() + '</span>';
+    }
+}
+
+
 
             openBtn?.addEventListener('click', ()=>toggle(true));
             closeBtn?.addEventListener('click', ()=>toggle(false));
